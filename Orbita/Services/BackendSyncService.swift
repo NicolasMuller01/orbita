@@ -28,8 +28,7 @@ private struct MPAuthURLResponse: Decodable {
 final class BackendSyncService {
     static let shared = BackendSyncService()
 
-    // En el simulador de iOS, localhost apunta a tu Mac.
-    var baseURLString = "http://localhost:3000"
+    var baseURLString = "https://orbita-w3y6.onrender.com"
 
     @discardableResult
     func syncExpenses(into context: ModelContext) async -> Int {
