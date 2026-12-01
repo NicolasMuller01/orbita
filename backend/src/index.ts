@@ -126,6 +126,7 @@ app.post("/webhook/whatsapp", async (req, res) => {
     if (!message) return;
 
     const from: string = message.from;
+    console.log(`[WhatsApp] Mensaje recibido de ${from} (tipo: ${message.type})`);
     let parsed = null;
 
     if (message.type === "text") {
@@ -162,6 +163,7 @@ app.post("/webhook/whatsapp", async (req, res) => {
     };
 
     await saveExpense(stored);
+    console.log(`[WhatsApp] Gasto guardado: ${stored.title} (${stored.amount} ${stored.currency})`);
 
     await sendWhatsAppReply(
       from,
