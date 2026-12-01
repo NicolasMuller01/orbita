@@ -1,0 +1,13 @@
+# Secrets
+.env
+backend/.env
+
+# Node
+backend/node_modules/
+backend/dist/
+
+# macOS & Xcode
+.DS_Store
+*.xcuserdata
+xcuserdata/
+DerivedData/

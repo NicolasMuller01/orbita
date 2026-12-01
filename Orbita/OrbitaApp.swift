@@ -1,0 +1,12 @@
+import SwiftUI
+import SwiftData
+
+@main
+struct OrbitaApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+        .modelContainer(for: [Expense.self, Investment.self])
+    }
+}

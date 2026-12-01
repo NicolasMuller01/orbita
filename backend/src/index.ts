@@ -1,0 +1,177 @@
+import "dotenv/config";
+import express from "express";
+import { randomUUID } from "node:crypto";
+import { parseExpenseWithGemini } from "./geminiParser.js";
+import { downloadWhatsAppMedia, sendWhatsAppReply } from "./whatsapp.js";
+import {
+  disconnectMercadoPago,
+  exchangeMercadoPagoCode,
+  fetchMercadoPagoPayments,
+  getMercadoPagoAuthURL,
+  isMercadoPagoConnected,
+} from "./mercadopago.js";
+import { isSupabaseEnabled, listExpenses, saveExpense, saveWhatsAppLink } from "./supabase.js";
+import type { StoredExpense } from "./types.js";
+
+const app = express();
+app.use(express.json());
+
+const PORT = process.env.PORT ?? 3000;
+const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN ?? "orbita_verify_token";
+
+app.get("/", (_req, res) => {
+  res.send(`<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Órbita</title></head>
+  <body>
+    <p>Volviendo a Órbita...</p>
+    <script>
+      window.location.href = "orbita://auth-callback" + window.location.hash + window.location.search;
+    </script>
+  </body>
+</html>`);
+});
+
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, service: "orbita-backend", supabase: isSupabaseEnabled() });
+});
+
+// Endpoint para que la app iOS sincronice los gastos cargados por WhatsApp o Mercado Pago
+app.get("/api/expenses", async (_req, res) => {
+  try {
+    const expenses = await listExpenses();
+    res.json({ expenses });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Mercado Pago OAuth & Sync
+app.get("/api/mercadopago/status", (_req, res) => {
+  res.json({ connected: isMercadoPagoConnected() });
+});
+
+app.get("/api/mercadopago/auth-url", (_req, res) => {
+  res.json({ url: getMercadoPagoAuthURL() });
+});
+
+app.get("/api/mercadopago/callback", async (req, res) => {
+  const code = req.query.code as string | undefined;
+  if (!code) {
+    res.status(400).send("Falta el código de autorización.");
+    return;
+  }
+  try {
+    await exchangeMercadoPagoCode(code);
+    res.send("Mercado Pago conectado a Órbita. Ya podés volver a la app.");
+  } catch (err) {
+    console.error("Error en callback de Mercado Pago:", err);
+    res.status(500).send("Error conectando Mercado Pago.");
+  }
+});
+
+app.post("/api/mercadopago/disconnect", (_req, res) => {
+  disconnectMercadoPago();
+  res.json({ connected: false });
+});
+
+app.post("/api/mercadopago/sync", async (_req, res) => {
+  try {
+    const payments = await fetchMercadoPagoPayments();
+    for (const payment of payments) {
+      await saveExpense(payment);
+    }
+
+    res.json({ synced: payments.length });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+app.post("/api/whatsapp/link", async (req, res) => {
+  const phoneNumber = req.body?.phoneNumber as string | undefined;
+  if (!phoneNumber || phoneNumber.trim().length < 6) {
+    res.status(400).json({ error: "Número de teléfono inválido" });
+    return;
+  }
+  try {
+    await saveWhatsAppLink(phoneNumber);
+    res.json({ linked: true, phoneNumber });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Verificación del webhook de Meta (WhatsApp Cloud API)
+app.get("/webhook/whatsapp", (req, res) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+
+  if (mode === "subscribe" && token === VERIFY_TOKEN) {
+    res.status(200).send(challenge);
+    return;
+  }
+  res.sendStatus(403);
+});
+
+// Recepción de mensajes de WhatsApp (texto, imagen, audio)
+app.post("/webhook/whatsapp", async (req, res) => {
+  res.sendStatus(200);
+
+  try {
+    const entry = req.body?.entry?.[0];
+    const change = entry?.changes?.[0]?.value;
+    const message = change?.messages?.[0];
+    if (!message) return;
+
+    const from: string = message.from;
+    let parsed = null;
+
+    if (message.type === "text") {
+      parsed = await parseExpenseWithGemini({ text: message.text?.body });
+    } else if (message.type === "image" && message.image?.id) {
+      const media = await downloadWhatsAppMedia(message.image.id);
+      parsed = await parseExpenseWithGemini({
+        text: message.image.caption,
+        mediaBuffer: media.buffer,
+        mimeType: media.mimeType,
+      });
+    } else if (message.type === "audio" && message.audio?.id) {
+      const media = await downloadWhatsAppMedia(message.audio.id);
+      parsed = await parseExpenseWithGemini({
+        mediaBuffer: media.buffer,
+        mimeType: media.mimeType,
+      });
+    }
+
+    if (!parsed) {
+      await sendWhatsAppReply(
+        from,
+        "No pude detectar un gasto claro. Probá con algo como: \"Gasté 15000 en café\" o mandame una foto del ticket."
+      );
+      return;
+    }
+
+    const stored: StoredExpense = {
+      id: randomUUID(),
+      phoneNumber: from,
+      source: "WhatsApp",
+      date: new Date().toISOString(),
+      ...parsed,
+    };
+
+    await saveExpense(stored);
+
+    await sendWhatsAppReply(
+      from,
+      `Gasto guardado en Órbita:\n• ${stored.title}: ${stored.amount} ${stored.currency}\n• Categoría: ${stored.category}`
+    );
+  } catch (err) {
+    console.error("Error procesando webhook de WhatsApp:", err);
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Órbita backend escuchando en http://localhost:${PORT}`);
+});
