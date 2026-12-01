@@ -29,17 +29,24 @@ export async function sendWhatsAppReply(to: string, body: string): Promise<void>
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneNumberId) return;
 
-  await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to,
-      type: "text",
-      text: { body },
-    }),
-  });
+  const send = async (recipient: string) =>
+    fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: recipient,
+        type: "text",
+        text: { body },
+      }),
+    });
+
+  const res = await send(to);
+  // En Argentina, Meta a veces exige responder sin el "9" (54...) en el número de prueba
+  if (!res.ok && to.startsWith("549")) {
+    await send(`54${to.slice(3)}`);
+  }
 }
