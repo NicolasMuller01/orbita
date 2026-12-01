@@ -2,79 +2,91 @@ import SwiftUI
 
 struct LoginView: View {
     @ObservedObject private var auth = AuthService.shared
-    @State private var orbitAngle: Double = 0
+    @State private var pulse = false
 
     var body: some View {
         ZStack {
-            SpaceBackground(accent: SpaceTheme.earthBlue)
+            SpaceBackground(accent: SpaceTheme.primaryContainer)
 
-            VStack(spacing: 32) {
+            VStack(spacing: 0) {
                 Spacer()
 
-                // Epic Planet Logo
-                ZStack {
-                    Circle()
-                        .stroke(SpaceTheme.earthBlue.opacity(0.30), style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
-                        .frame(width: 140, height: 140)
+                // Center Composition: Planet Emblem, Identity & Value Proposition
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(SpaceTheme.primaryContainer.opacity(pulse ? 0.28 : 0.16))
+                            .frame(width: 140, height: 140)
+                            .blur(radius: 26)
 
-                    Circle()
-                        .fill(SpaceTheme.saturnGold)
-                        .frame(width: 10, height: 10)
-                        .shadow(color: SpaceTheme.saturnGold, radius: 6)
-                        .offset(y: -70)
-                        .rotationEffect(.degrees(orbitAngle))
-
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [SpaceTheme.earthBlue, SpaceTheme.nebulaPurple.opacity(0.75), SpaceTheme.backgroundTop],
-                                center: .topLeading,
-                                startRadius: 8,
-                                endRadius: 56
+                        Circle()
+                            .fill(SpaceTheme.surfaceLowest.opacity(0.75))
+                            .frame(width: 96, height: 96)
+                            .overlay(
+                                Circle().stroke(SpaceTheme.primary.opacity(0.28), lineWidth: 1)
                             )
-                        )
-                        .frame(width: 100, height: 100)
-                        .shadow(color: SpaceTheme.earthBlue.opacity(0.6), radius: 24)
+                            .shadow(color: SpaceTheme.primaryContainer.opacity(0.35), radius: 18)
 
-                    Image(systemName: "globe.americas.fill")
-                        .font(.system(size: 42))
-                        .foregroundStyle(.white)
-                }
-                .onAppear {
-                    withAnimation(.linear(duration: 18).repeatForever(autoreverses: false)) {
-                        orbitAngle = 360
+                        Image(systemName: "globe.americas.fill")
+                            .font(.system(size: 42))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [SpaceTheme.primary, SpaceTheme.primaryContainer],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                     }
-                }
+                    .onAppear {
+                        withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
+                            pulse = true
+                        }
+                    }
 
-                VStack(spacing: 8) {
                     Text("Órbita")
-                        .font(.system(size: 38, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("Tus gastos, ingresos e inversiones en un solo lugar")
+                        .font(.system(size: 36, weight: .semibold, design: .rounded))
+                        .tracking(2)
+                        .foregroundStyle(SpaceTheme.onSurface)
+
+                    Text("Tu universo financiero en serena armonía.")
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(SpaceTheme.onSurfaceVariant)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, 32)
+
+                    // 3 Frosted Feature Capsule Tags
+                    HStack(spacing: 8) {
+                        FeatureTag(title: "Gastos", dot: SpaceTheme.primary)
+                        FeatureTag(title: "Inversiones", dot: SpaceTheme.secondary)
+                        FeatureTag(title: "WhatsApp", dot: SpaceTheme.tertiary)
+                    }
+                    .padding(.top, 10)
                 }
 
                 Spacer()
 
+                // Bottom-Anchored Tactile Auth Cluster (Google Only as requested)
                 VStack(spacing: 14) {
                     Button {
                         auth.signInWithGoogle()
                     } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Image(systemName: "g.circle.fill")
                                 .font(.title3)
+                                .foregroundStyle(SpaceTheme.primary)
                             Text("Continuar con Google")
-                                .font(.headline)
+                                .font(.headline.weight(.medium))
+                                .foregroundStyle(SpaceTheme.onSurface)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(Color.white)
-                        .foregroundStyle(.black)
+                        .frame(height: 52)
+                        .background(SpaceTheme.surfaceHighest.opacity(0.88))
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .shadow(color: Color.white.opacity(0.2), radius: 12)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.4), radius: 12, y: 6)
                     }
 
                     if let error = auth.errorMessage {
@@ -83,10 +95,34 @@ struct LoginView: View {
                             .foregroundStyle(SpaceTheme.negativeRed)
                             .multilineTextAlignment(.center)
                     }
+
+                    Text("Al continuar aceptás nuestros Términos de Servicio y Privacidad.")
+                        .font(.caption2)
+                        .foregroundStyle(SpaceTheme.outline)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 4)
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+                .padding(.bottom, 34)
             }
         }
+    }
+}
+
+private struct FeatureTag: View {
+    let title: String
+    let dot: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(dot).frame(width: 6, height: 6)
+            Text(title)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(SpaceTheme.onSurfaceVariant)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(SpaceTheme.surfaceHigh.opacity(0.55))
+        .clipShape(Capsule())
     }
 }

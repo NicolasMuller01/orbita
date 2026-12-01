@@ -76,4 +76,35 @@ actor PriceService {
         }
         return nil
     }
+
+    struct DollarRate: Identifiable, Sendable {
+        let id: String
+        let name: String
+        let buy: Double
+        let sell: Double
+    }
+
+    func fetchDollarRates() async -> [DollarRate] {
+        guard let url = URL(string: "https://dolarapi.com/v1/dolares") else { return [] }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            guard let array = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+                return []
+            }
+            let wanted = ["oficial", "bolsa", "blue", "cripto"]
+            return array.compactMap { item in
+                guard let casa = item["casa"] as? String,
+                      wanted.contains(casa),
+                      let nombre = item["nombre"] as? String,
+                      let compra = item["compra"] as? Double,
+                      let venta = item["venta"] as? Double else {
+                    return nil
+                }
+                let displayName = casa == "bolsa" ? "MEP" : nombre
+                return DollarRate(id: casa, name: displayName, buy: compra, sell: venta)
+            }
+        } catch {
+            return []
+        }
+    }
 }

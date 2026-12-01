@@ -121,6 +121,7 @@ final class Investment {
     var symbol: String
     var name: String
     var assetTypeRaw: String
+    var platform: String
     var quantity: Double
     var averageBuyPriceUSD: Double
     var lastKnownPriceUSD: Double
@@ -130,6 +131,7 @@ final class Investment {
         symbol: String,
         name: String,
         assetType: AssetType,
+        platform: String = "Binance",
         quantity: Double,
         averageBuyPriceUSD: Double,
         lastKnownPriceUSD: Double? = nil
@@ -138,6 +140,7 @@ final class Investment {
         self.symbol = symbol.uppercased()
         self.name = name
         self.assetTypeRaw = assetType.rawValue
+        self.platform = platform
         self.quantity = quantity
         self.averageBuyPriceUSD = averageBuyPriceUSD
         self.lastKnownPriceUSD = lastKnownPriceUSD ?? averageBuyPriceUSD

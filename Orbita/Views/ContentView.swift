@@ -7,36 +7,77 @@ struct ContentView: View {
     var body: some View {
         Group {
             if auth.isSignedIn {
-                TabView(selection: $selectedTab) {
-                    EarthExpensesView()
-                        .tabItem {
-                            Label("Gastos", systemImage: "globe.americas.fill")
+                ZStack(alignment: .bottom) {
+                    Group {
+                        switch selectedTab {
+                        case 0: EarthExpensesView()
+                        case 1: MarsInvestmentsView()
+                        case 2: SaturnWalletsView()
+                        default: SatelliteWhatsAppView()
                         }
-                        .tag(0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    MarsInvestmentsView()
-                        .tabItem {
-                            Label("Inversiones", systemImage: "chart.line.uptrend.xyaxis")
+                    // Floating Stitch Pill Navigation Bar
+                    HStack(spacing: 4) {
+                        FloatingTabItem(icon: "creditcard.fill", title: "Gastos", isSelected: selectedTab == 0) {
+                            selectedTab = 0
                         }
-                        .tag(1)
-
-                    SaturnWalletsView()
-                        .tabItem {
-                            Label("Billeteras", systemImage: "creditcard.fill")
+                        FloatingTabItem(icon: "chart.xyaxis.line", title: "Invertir", isSelected: selectedTab == 1) {
+                            selectedTab = 1
                         }
-                        .tag(2)
-
-                    SatelliteWhatsAppView()
-                        .tabItem {
-                            Label("WhatsApp", systemImage: "message.fill")
+                        FloatingTabItem(icon: "wallet.bifold.fill", title: "Billeteras", isSelected: selectedTab == 2) {
+                            selectedTab = 2
                         }
-                        .tag(3)
+                        FloatingTabItem(icon: "bolt.fill", title: "Sync", isSelected: selectedTab == 3) {
+                            selectedTab = 3
+                        }
+                    }
+                    .padding(5)
+                    .background(SpaceTheme.surfaceLowest.opacity(0.88))
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.55), radius: 20, y: 10)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 8)
                 }
-                .tint(SpaceTheme.earthBlue)
             } else {
                 LoginView()
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+private struct FloatingTabItem: View {
+    let icon: String
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                action()
+            }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .medium))
+                Text(title)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .foregroundStyle(isSelected ? SpaceTheme.onSurface : SpaceTheme.onSurfaceVariant)
+            .background(isSelected ? SpaceTheme.surfaceHigh.opacity(0.95) : Color.clear)
+            .clipShape(Capsule())
+            .shadow(color: isSelected ? SpaceTheme.primary.opacity(0.18) : .clear, radius: 10)
+        }
+        .buttonStyle(.plain)
     }
 }
