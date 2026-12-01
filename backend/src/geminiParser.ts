@@ -94,11 +94,14 @@ export async function parseExpenseWithGemini(input: {
 }
 
 function fallbackParseTextExpense(text: string): ParsedExpense | null {
-  const match = text.match(/(\d+(?:[.,]\d+)?)/);
+  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(mil|k)?\b/i);
   if (!match) return null;
 
-  const amount = Number(match[1].replace(",", "."));
+  let amount = Number(match[1].replace(",", "."));
   if (!Number.isFinite(amount) || amount <= 0) return null;
+  if (match[2]) {
+    amount *= 1000;
+  }
 
   const lower = text.toLowerCase();
   const isUSD = /\b(usd|us\$|u\$s|dolar|dólar|dolares|dólares)\b/i.test(lower);
