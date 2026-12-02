@@ -659,7 +659,9 @@ private struct ExpenseEditorSheet: View {
 
                             if let existing = expenseToEdit {
                                 Button(role: .destructive) {
+                                    let rid = existing.remoteId ?? existing.id.uuidString
                                     modelContext.delete(existing)
+                                    Task { await BackendSyncService.shared.deleteExpense(remoteId: rid) }
                                     dismiss()
                                 } label: {
                                     Label("Eliminar movimiento", systemImage: "trash")
@@ -717,6 +719,7 @@ private struct ExpenseEditorSheet: View {
             existing.date = date
             existing.isFixed = type == .expense ? isFixed : false
             existing.note = note
+            Task { await BackendSyncService.shared.upsertExpense(existing) }
         } else {
             let expense = Expense(
                 title: title,
@@ -729,6 +732,7 @@ private struct ExpenseEditorSheet: View {
                 isFixed: type == .expense ? isFixed : false
             )
             modelContext.insert(expense)
+            Task { await BackendSyncService.shared.upsertExpense(expense) }
         }
         dismiss()
     }

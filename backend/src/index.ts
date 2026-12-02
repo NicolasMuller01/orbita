@@ -11,11 +11,15 @@ import {
   isMercadoPagoConnected,
 } from "./mercadopago.js";
 import {
+  deleteExpenseById,
+  deleteInvestmentById,
   findUserIdByPhone,
   getUserIdFromBearer,
   isSupabaseEnabled,
   listExpenses,
+  listInvestments,
   saveExpense,
+  saveInvestment,
   saveWhatsAppLink,
 } from "./supabase.js";
 import type { StoredExpense } from "./types.js";
@@ -68,12 +72,89 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "orbita-backend", supabase: isSupabaseEnabled() });
 });
 
-// Endpoint para que la app iOS sincronice los gastos cargados por WhatsApp o Mercado Pago
+// Endpoint para que la app iOS sincronice los gastos cargados por WhatsApp, Mercado Pago o Manuales
 app.get("/api/expenses", async (req, res) => {
   try {
     const userId = await getUserIdFromBearer(req.headers.authorization);
     const expenses = await listExpenses(userId);
     res.json({ expenses });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+app.post("/api/expenses", async (req, res) => {
+  try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    const body = req.body;
+    await saveExpense(
+      {
+        id: body.id,
+        title: body.title,
+        amount: Number(body.amount),
+        currency: body.currency === "USD" ? "USD" : "ARS",
+        category: body.category ?? "Otros",
+        source: body.source ?? "Manual",
+        note: body.note ?? "",
+        date: body.date ?? new Date().toISOString(),
+      },
+      userId
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+app.delete("/api/expenses/:id", async (req, res) => {
+  try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    await deleteExpenseById(req.params.id, userId);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Inversiones CRUD en Supabase
+app.get("/api/investments", async (req, res) => {
+  try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    const investments = await listInvestments(userId);
+    res.json({ investments });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+app.post("/api/investments", async (req, res) => {
+  try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    const body = req.body;
+    await saveInvestment(
+      {
+        id: body.id,
+        symbol: String(body.symbol).toUpperCase(),
+        name: body.name,
+        assetType: body.assetType,
+        quantity: Number(body.quantity),
+        averageBuyPriceUSD: Number(body.averageBuyPriceUSD),
+        lastKnownPriceUSD: Number(body.lastKnownPriceUSD ?? body.averageBuyPriceUSD),
+        lastUpdated: body.lastUpdated ?? new Date().toISOString(),
+      },
+      userId
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+  }
+});
+
+app.delete("/api/investments/:id", async (req, res) => {
+  try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    await deleteInvestmentById(req.params.id, userId);
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

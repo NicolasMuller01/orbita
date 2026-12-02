@@ -164,3 +164,73 @@ export async function deleteWalletConnection(userId: string, provider: string): 
   const key = `${provider}:${userId}`;
   await supabase.from("wallet_connections").delete().eq("provider", key);
 }
+
+export async function deleteExpenseById(id: string, userId?: string | null): Promise<void> {
+  if (!supabase) return;
+  let query = supabase.from("expenses").delete().eq("id", id);
+  if (userId) query = query.eq("user_id", userId);
+  await query;
+}
+
+export interface StoredInvestment {
+  id: string;
+  symbol: string;
+  name: string;
+  assetType: string;
+  quantity: number;
+  averageBuyPriceUSD: number;
+  lastKnownPriceUSD: number;
+  lastUpdated: string;
+}
+
+export async function listInvestments(userId?: string | null): Promise<StoredInvestment[]> {
+  if (!supabase) return [];
+  let query = supabase
+    .from("investments")
+    .select("id, symbol, name, asset_type, quantity, average_buy_price_usd, last_known_price_usd, last_updated")
+    .order("symbol", { ascending: true });
+
+  if (userId) {
+    query = query.or(`user_id.eq.${userId},user_id.is.null`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Error leyendo inversiones: ${error.message}`);
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    symbol: row.symbol,
+    name: row.name,
+    assetType: row.asset_type,
+    quantity: row.quantity,
+    averageBuyPriceUSD: row.average_buy_price_usd,
+    lastKnownPriceUSD: row.last_known_price_usd,
+    lastUpdated: row.last_updated,
+  }));
+}
+
+export async function saveInvestment(inv: StoredInvestment, userId?: string | null): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("investments").upsert(
+    {
+      id: inv.id,
+      user_id: userId ?? null,
+      symbol: inv.symbol,
+      name: inv.name,
+      asset_type: inv.assetType,
+      quantity: inv.quantity,
+      average_buy_price_usd: inv.averageBuyPriceUSD,
+      last_known_price_usd: inv.lastKnownPriceUSD,
+      last_updated: inv.lastUpdated,
+    },
+    { onConflict: "id" }
+  );
+  if (error) throw new Error(`Error guardando inversión: ${error.message}`);
+}
+
+export async function deleteInvestmentById(id: string, userId?: string | null): Promise<void> {
+  if (!supabase) return;
+  let query = supabase.from("investments").delete().eq("id", id);
+  if (userId) query = query.eq("user_id", userId);
+  await query;
+}

@@ -16,6 +16,20 @@ private struct BackendExpenseDTO: Decodable {
     let date: String
 }
 
+private struct BackendInvestmentsResponse: Decodable {
+    let investments: [BackendInvestmentDTO]
+}
+
+private struct BackendInvestmentDTO: Decodable {
+    let id: String
+    let symbol: String
+    let name: String
+    let assetType: String
+    let quantity: Double
+    let averageBuyPriceUSD: Double
+    let lastKnownPriceUSD: Double
+}
+
 private struct MPStatusResponse: Decodable {
     let connected: Bool
 }
@@ -158,5 +172,87 @@ final class BackendSyncService {
             }
         } catch {}
         return false
+    }
+
+    // Cloud Backup: Manual Expenses
+    func upsertExpense(_ expense: Expense) async {
+        guard let url = URL(string: "\(baseURLString)/api/expenses") else { return }
+        let remoteId = expense.remoteId ?? expense.id.uuidString
+        expense.remoteId = remoteId
+
+        var req = authorizedRequest(url: url, method: "POST")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "id": remoteId,
+            "title": expense.title,
+            "amount": expense.amount,
+            "currency": expense.currencyRaw,
+            "category": expense.transactionType == .income ? "Ingreso" : expense.categoryRaw,
+            "source": expense.sourceRaw,
+            "note": expense.note,
+            "date": ISO8601DateFormatter().string(from: expense.date)
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    func deleteExpense(remoteId: String?) async {
+        guard let remoteId, !remoteId.isEmpty,
+              let url = URL(string: "\(baseURLString)/api/expenses/\(remoteId)") else { return }
+        let req = authorizedRequest(url: url, method: "DELETE")
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    // Cloud Backup: Investments
+    func syncInvestments(into context: ModelContext) async {
+        guard let url = URL(string: "\(baseURLString)/api/investments") else { return }
+        do {
+            let (data, response) = try await URLSession.shared.data(for: authorizedRequest(url: url))
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else { return }
+            let decoded = try JSONDecoder().decode(BackendInvestmentsResponse.self, from: data)
+            let existing = (try? context.fetch(FetchDescriptor<Investment>())) ?? []
+            let existingIds = Set(existing.map { $0.id.uuidString })
+
+            for item in decoded.investments where !existingIds.contains(item.id) {
+                let type = AssetType(rawValue: item.assetType) ?? .stock
+                let inv = Investment(
+                    symbol: item.symbol,
+                    name: item.name,
+                    assetType: type,
+                    quantity: item.quantity,
+                    averageBuyPriceUSD: item.averageBuyPriceUSD,
+                    lastKnownPriceUSD: item.lastKnownPriceUSD
+                )
+                if let uuid = UUID(uuidString: item.id) {
+                    inv.id = uuid
+                }
+                context.insert(inv)
+            }
+            try? context.save()
+        } catch {}
+    }
+
+    func upsertInvestment(_ inv: Investment) async {
+        guard let url = URL(string: "\(baseURLString)/api/investments") else { return }
+        var req = authorizedRequest(url: url, method: "POST")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "id": inv.id.uuidString,
+            "symbol": inv.symbol,
+            "name": inv.name,
+            "assetType": inv.assetTypeRaw,
+            "quantity": inv.quantity,
+            "averageBuyPriceUSD": inv.averageBuyPriceUSD,
+            "lastKnownPriceUSD": inv.lastKnownPriceUSD,
+            "lastUpdated": ISO8601DateFormatter().string(from: inv.lastUpdated)
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        _ = try? await URLSession.shared.data(for: req)
+    }
+
+    func deleteInvestment(id: UUID) async {
+        guard let url = URL(string: "\(baseURLString)/api/investments/\(id.uuidString)") else { return }
+        let req = authorizedRequest(url: url, method: "DELETE")
+        _ = try? await URLSession.shared.data(for: req)
     }
 }

@@ -273,6 +273,7 @@ struct MarsInvestmentsView: View {
                 AddInvestmentSheet(investmentToEdit: item)
             }
             .task {
+                await BackendSyncService.shared.syncInvestments(into: modelContext)
                 await refreshPrices()
             }
         }
@@ -632,7 +633,9 @@ private struct AddInvestmentSheet: View {
 
                             if let existing = investmentToEdit {
                                 Button(role: .destructive) {
+                                    let invId = existing.id
                                     modelContext.delete(existing)
+                                    Task { await BackendSyncService.shared.deleteInvestment(id: invId) }
                                     dismiss()
                                 } label: {
                                     Label("Eliminar activo", systemImage: "trash")
@@ -687,6 +690,7 @@ private struct AddInvestmentSheet: View {
             existing.platform = platform
             existing.quantity = q
             existing.averageBuyPriceUSD = p
+            Task { await BackendSyncService.shared.upsertInvestment(existing) }
         } else {
             let inv = Investment(
                 symbol: cleanSymbol,
@@ -697,6 +701,7 @@ private struct AddInvestmentSheet: View {
                 averageBuyPriceUSD: p
             )
             modelContext.insert(inv)
+            Task { await BackendSyncService.shared.upsertInvestment(inv) }
         }
         dismiss()
     }
