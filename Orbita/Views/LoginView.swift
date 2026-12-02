@@ -65,12 +65,34 @@ struct LoginView: View {
 
                 Spacer()
 
-                // Bottom-Anchored Tactile Auth Cluster (Google Only as requested)
-                VStack(spacing: 14) {
+                // Bottom-Anchored Tactile Auth Cluster (Apple + Google)
+                VStack(spacing: 12) {
+                    Button {
+                        auth.signInWithApple()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "apple.logo")
+                                .font(.title3)
+                                .foregroundStyle(SpaceTheme.onSurface)
+                            Text("Continuar con Apple")
+                                .font(.headline.weight(.medium))
+                                .foregroundStyle(SpaceTheme.onSurface)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(SpaceTheme.surfaceHighest.opacity(0.92))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.4), radius: 12, y: 6)
+                    }
+
                     Button {
                         auth.signInWithGoogle()
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Image(systemName: "g.circle.fill")
                                 .font(.title3)
                                 .foregroundStyle(SpaceTheme.primary)
@@ -80,13 +102,12 @@ struct LoginView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
-                        .background(SpaceTheme.surfaceHighest.opacity(0.88))
+                        .background(SpaceTheme.surfaceContainer.opacity(0.75))
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                                .stroke(Color.white.opacity(0.08), lineWidth: 1)
                         )
-                        .shadow(color: Color.black.opacity(0.4), radius: 12, y: 6)
                     }
 
                     if let error = auth.errorMessage {

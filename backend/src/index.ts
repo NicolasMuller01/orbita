@@ -10,7 +10,14 @@ import {
   getMercadoPagoAuthURL,
   isMercadoPagoConnected,
 } from "./mercadopago.js";
-import { isSupabaseEnabled, listExpenses, saveExpense, saveWhatsAppLink } from "./supabase.js";
+import {
+  findUserIdByPhone,
+  getUserIdFromBearer,
+  isSupabaseEnabled,
+  listExpenses,
+  saveExpense,
+  saveWhatsAppLink,
+} from "./supabase.js";
 import type { StoredExpense } from "./types.js";
 
 const app = express();
@@ -37,9 +44,10 @@ app.get("/health", (_req, res) => {
 });
 
 // Endpoint para que la app iOS sincronice los gastos cargados por WhatsApp o Mercado Pago
-app.get("/api/expenses", async (_req, res) => {
+app.get("/api/expenses", async (req, res) => {
   try {
-    const expenses = await listExpenses();
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    const expenses = await listExpenses(userId);
     res.json({ expenses });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
@@ -75,11 +83,12 @@ app.post("/api/mercadopago/disconnect", (_req, res) => {
   res.json({ connected: false });
 });
 
-app.post("/api/mercadopago/sync", async (_req, res) => {
+app.post("/api/mercadopago/sync", async (req, res) => {
   try {
+    const userId = await getUserIdFromBearer(req.headers.authorization);
     const payments = await fetchMercadoPagoPayments();
     for (const payment of payments) {
-      await saveExpense(payment);
+      await saveExpense(payment, userId);
     }
 
     res.json({ synced: payments.length });
@@ -95,7 +104,8 @@ app.post("/api/whatsapp/link", async (req, res) => {
     return;
   }
   try {
-    await saveWhatsAppLink(phoneNumber);
+    const userId = await getUserIdFromBearer(req.headers.authorization);
+    await saveWhatsAppLink(phoneNumber, userId);
     res.json({ linked: true, phoneNumber });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
@@ -162,8 +172,9 @@ app.post("/webhook/whatsapp", async (req, res) => {
       ...parsed,
     };
 
-    await saveExpense(stored);
-    console.log(`[WhatsApp] Gasto guardado: ${stored.title} (${stored.amount} ${stored.currency})`);
+    const userId = await findUserIdByPhone(from);
+    await saveExpense(stored, userId);
+    console.log(`[WhatsApp] Gasto guardado: ${stored.title} (${stored.amount} ${stored.currency}) user=${userId ?? "unlinked"}`);
 
     await sendWhatsAppReply(
       from,

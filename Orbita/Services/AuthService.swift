@@ -18,10 +18,18 @@ final class AuthService: NSObject, ObservableObject, ASWebAuthenticationPresenta
     }
 
     func signInWithGoogle() {
+        signInWithProvider("google")
+    }
+
+    func signInWithApple() {
+        signInWithProvider("apple")
+    }
+
+    private func signInWithProvider(_ provider: String) {
         errorMessage = nil
         let redirect = "\(callbackScheme)://auth-callback"
         guard let encodedRedirect = redirect.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let authURL = URL(string: "\(supabaseURL)/auth/v1/authorize?provider=google&redirect_to=\(encodedRedirect)") else {
+              let authURL = URL(string: "\(supabaseURL)/auth/v1/authorize?provider=\(provider)&redirect_to=\(encodedRedirect)") else {
             return
         }
 

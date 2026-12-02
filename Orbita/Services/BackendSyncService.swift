@@ -30,12 +30,22 @@ final class BackendSyncService {
 
     var baseURLString = "https://orbita-w3y6.onrender.com"
 
+    private func authorizedRequest(url: URL, method: String = "GET") -> URLRequest {
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        if let token = UserDefaults.standard.string(forKey: "orbita_access_token"), !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return req
+    }
+
     @discardableResult
     func syncExpenses(into context: ModelContext) async -> Int {
         guard let url = URL(string: "\(baseURLString)/api/expenses") else { return 0 }
 
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let req = authorizedRequest(url: url)
+            let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 return 0
             }
@@ -121,8 +131,7 @@ final class BackendSyncService {
         guard let url = URL(string: "\(baseURLString)/api/mercadopago/sync") else {
             return "URL inválida"
         }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
+        let req = authorizedRequest(url: url, method: "POST")
         do {
             let (_, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
@@ -140,8 +149,7 @@ final class BackendSyncService {
 
     func linkWhatsApp(phoneNumber: String) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/whatsapp/link") else { return false }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
+        var req = authorizedRequest(url: url, method: "POST")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONEncoder().encode(["phoneNumber": phoneNumber])
         do {

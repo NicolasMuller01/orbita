@@ -19,16 +19,32 @@ export function isSupabaseEnabled(): boolean {
   return supabase !== null;
 }
 
-export async function listExpenses(): Promise<StoredExpense[]> {
+export async function getUserIdFromBearer(authHeader?: string): Promise<string | null> {
+  if (!supabase || !authHeader?.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
+
+export async function listExpenses(userId?: string | null): Promise<StoredExpense[]> {
   if (!supabase) {
     return memoryExpenses;
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("expenses")
     .select("id, title, amount, currency, category, source, note, phone_number, date")
     .order("date", { ascending: false })
     .limit(100);
+
+  if (userId) {
+    query = query.or(`user_id.eq.${userId},user_id.is.null`);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     throw new Error(`Error leyendo gastos de Supabase: ${error.message}`);
@@ -47,7 +63,7 @@ export async function listExpenses(): Promise<StoredExpense[]> {
   }));
 }
 
-export async function saveExpense(expense: StoredExpense): Promise<void> {
+export async function saveExpense(expense: StoredExpense, userId?: string | null): Promise<void> {
   if (!supabase) {
     if (!memoryExpenses.some((e) => e.id === expense.id)) {
       memoryExpenses.unshift(expense);
@@ -58,6 +74,7 @@ export async function saveExpense(expense: StoredExpense): Promise<void> {
   const { error } = await supabase.from("expenses").upsert(
     {
       id: expense.id,
+      user_id: userId ?? null,
       title: expense.title,
       amount: expense.amount,
       currency: expense.currency,
@@ -75,15 +92,35 @@ export async function saveExpense(expense: StoredExpense): Promise<void> {
   }
 }
 
-export async function saveWhatsAppLink(phoneNumber: string): Promise<void> {
+export async function saveWhatsAppLink(phoneNumber: string, userId?: string | null): Promise<void> {
   if (!supabase) return;
 
   const clean = phoneNumber.replace(/[^\d+]/g, "");
   const { error } = await supabase
     .from("whatsapp_links")
-    .upsert({ phone_number: clean, verified: true }, { onConflict: "phone_number" });
+    .upsert(
+      { phone_number: clean, user_id: userId ?? null, verified: true },
+      { onConflict: "phone_number" }
+    );
 
   if (error) {
     throw new Error(`Error vinculando WhatsApp en Supabase: ${error.message}`);
   }
+}
+
+export async function findUserIdByPhone(phoneNumber: string): Promise<string | null> {
+  if (!supabase) return null;
+  const digits = phoneNumber.replace(/\D/g, "");
+  const candidates = [digits, `+${digits}`];
+  if (digits.startsWith("549")) {
+    candidates.push(`54${digits.slice(3)}`, `+54${digits.slice(3)}`);
+  }
+
+  const { data } = await supabase
+    .from("whatsapp_links")
+    .select("user_id")
+    .in("phone_number", candidates)
+    .limit(1);
+
+  return data?.[0]?.user_id ?? null;
 }
