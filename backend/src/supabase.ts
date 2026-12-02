@@ -124,3 +124,43 @@ export async function findUserIdByPhone(phoneNumber: string): Promise<string | n
 
   return data?.[0]?.user_id ?? null;
 }
+
+export async function saveWalletConnection(
+  userId: string,
+  provider: string,
+  accessToken: string,
+  refreshToken?: string
+): Promise<void> {
+  if (!supabase) return;
+  const key = `${provider}:${userId}`;
+  const { error } = await supabase.from("wallet_connections").upsert(
+    {
+      provider: key,
+      user_id: userId,
+      access_token: accessToken,
+      refresh_token: refreshToken ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "provider" }
+  );
+  if (error) {
+    throw new Error(`Error guardando conexión de billetera: ${error.message}`);
+  }
+}
+
+export async function getWalletAccessToken(userId: string, provider: string): Promise<string | null> {
+  if (!supabase) return null;
+  const key = `${provider}:${userId}`;
+  const { data } = await supabase
+    .from("wallet_connections")
+    .select("access_token")
+    .eq("provider", key)
+    .limit(1);
+  return data?.[0]?.access_token ?? null;
+}
+
+export async function deleteWalletConnection(userId: string, provider: string): Promise<void> {
+  if (!supabase) return;
+  const key = `${provider}:${userId}`;
+  await supabase.from("wallet_connections").delete().eq("provider", key);
+}

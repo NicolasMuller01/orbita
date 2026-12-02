@@ -80,22 +80,26 @@ app.get("/api/expenses", async (req, res) => {
 });
 
 // Mercado Pago OAuth & Sync
-app.get("/api/mercadopago/status", (_req, res) => {
-  res.json({ connected: isMercadoPagoConnected() });
+app.get("/api/mercadopago/status", async (req, res) => {
+  const userId = await getUserIdFromBearer(req.headers.authorization);
+  const connected = await isMercadoPagoConnected(userId);
+  res.json({ connected });
 });
 
-app.get("/api/mercadopago/auth-url", (_req, res) => {
-  res.json({ url: getMercadoPagoAuthURL() });
+app.get("/api/mercadopago/auth-url", async (req, res) => {
+  const userId = await getUserIdFromBearer(req.headers.authorization);
+  res.json({ url: getMercadoPagoAuthURL(userId) });
 });
 
 app.get("/api/mercadopago/callback", async (req, res) => {
   const code = req.query.code as string | undefined;
+  const stateUserId = req.query.state as string | undefined;
   if (!code) {
     res.status(400).send("Falta el código de autorización.");
     return;
   }
   try {
-    await exchangeMercadoPagoCode(code);
+    await exchangeMercadoPagoCode(code, stateUserId);
     res.send("Mercado Pago conectado a Órbita. Ya podés volver a la app.");
   } catch (err) {
     console.error("Error en callback de Mercado Pago:", err);
@@ -103,15 +107,16 @@ app.get("/api/mercadopago/callback", async (req, res) => {
   }
 });
 
-app.post("/api/mercadopago/disconnect", (_req, res) => {
-  disconnectMercadoPago();
+app.post("/api/mercadopago/disconnect", async (req, res) => {
+  const userId = await getUserIdFromBearer(req.headers.authorization);
+  await disconnectMercadoPago(userId);
   res.json({ connected: false });
 });
 
 app.post("/api/mercadopago/sync", async (req, res) => {
   try {
     const userId = await getUserIdFromBearer(req.headers.authorization);
-    const payments = await fetchMercadoPagoPayments();
+    const payments = await fetchMercadoPagoPayments(userId);
     for (const payment of payments) {
       await saveExpense(payment, userId);
     }

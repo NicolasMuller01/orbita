@@ -1,28 +1,38 @@
+import { deleteWalletConnection, getWalletAccessToken, saveWalletConnection } from "./supabase.js";
 import type { StoredExpense } from "./types.js";
 
-let mpAccessToken: string | null = process.env.MERCADOPAGO_ACCESS_TOKEN ?? null;
+let fallbackToken: string | null = process.env.MERCADOPAGO_ACCESS_TOKEN ?? null;
 
-export function isMercadoPagoConnected(): boolean {
-  return Boolean(mpAccessToken || process.env.MERCADOPAGO_ACCESS_TOKEN);
+export async function isMercadoPagoConnected(userId?: string | null): Promise<boolean> {
+  if (userId) {
+    const token = await getWalletAccessToken(userId, "mercadopago");
+    if (token) return true;
+  }
+  return Boolean(fallbackToken || process.env.MERCADOPAGO_ACCESS_TOKEN);
 }
 
-export function disconnectMercadoPago(): void {
-  mpAccessToken = null;
+export async function disconnectMercadoPago(userId?: string | null): Promise<void> {
+  if (userId) {
+    await deleteWalletConnection(userId, "mercadopago");
+  } else {
+    fallbackToken = null;
+  }
 }
 
-export function getMercadoPagoAuthURL(): string {
+export function getMercadoPagoAuthURL(userId?: string | null): string {
   const clientId = process.env.MERCADOPAGO_CLIENT_ID ?? "";
   const redirectUri = encodeURIComponent(
-    process.env.MERCADOPAGO_REDIRECT_URI ?? "http://localhost:3000/api/mercadopago/callback"
+    process.env.MERCADOPAGO_REDIRECT_URI ?? "https://orbita-w3y6.onrender.com/api/mercadopago/callback"
   );
-  return `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${redirectUri}`;
+  const state = userId ? `&state=${encodeURIComponent(userId)}` : "";
+  return `https://auth.mercadopago.com/authorization?client_id=${clientId}&response_type=code&platform_id=mp&redirect_uri=${redirectUri}${state}`;
 }
 
-export async function exchangeMercadoPagoCode(code: string): Promise<void> {
+export async function exchangeMercadoPagoCode(code: string, userId?: string | null): Promise<void> {
   const clientId = process.env.MERCADOPAGO_CLIENT_ID;
   const clientSecret = process.env.MERCADOPAGO_CLIENT_SECRET;
   const redirectUri =
-    process.env.MERCADOPAGO_REDIRECT_URI ?? "http://localhost:3000/api/mercadopago/callback";
+    process.env.MERCADOPAGO_REDIRECT_URI ?? "https://orbita-w3y6.onrender.com/api/mercadopago/callback";
 
   if (!clientId || !clientSecret) {
     throw new Error("Faltan MERCADOPAGO_CLIENT_ID o MERCADOPAGO_CLIENT_SECRET en .env");
@@ -44,8 +54,12 @@ export async function exchangeMercadoPagoCode(code: string): Promise<void> {
     throw new Error(`Error OAuth Mercado Pago: ${res.status}`);
   }
 
-  const data = (await res.json()) as { access_token: string };
-  mpAccessToken = data.access_token;
+  const data = (await res.json()) as { access_token: string; refresh_token?: string };
+  if (userId) {
+    await saveWalletConnection(userId, "mercadopago", data.access_token, data.refresh_token);
+  } else {
+    fallbackToken = data.access_token;
+  }
 }
 
 interface MPPayment {
@@ -58,13 +72,18 @@ interface MPPayment {
   collector_id?: number;
 }
 
-export async function fetchMercadoPagoPayments(): Promise<StoredExpense[]> {
-  const token = mpAccessToken || process.env.MERCADOPAGO_ACCESS_TOKEN;
+export async function fetchMercadoPagoPayments(userId?: string | null): Promise<StoredExpense[]> {
+  let token: string | null = null;
+  if (userId) {
+    token = await getWalletAccessToken(userId, "mercadopago");
+  }
+  if (!token) {
+    token = fallbackToken || process.env.MERCADOPAGO_ACCESS_TOKEN || null;
+  }
   if (!token) {
     throw new Error("Mercado Pago no está conectado");
   }
 
-  // El último segmento del Access Token de Mercado Pago es el User ID del titular
   const myUserId = token.split("-").pop() ?? "";
 
   const res = await fetch(

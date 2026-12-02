@@ -101,7 +101,7 @@ final class BackendSyncService {
     func fetchMercadoPagoStatus() async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/mercadopago/status") else { return false }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.data(for: authorizedRequest(url: url))
             let decoded = try JSONDecoder().decode(MPStatusResponse.self, from: data)
             return decoded.connected
         } catch {
@@ -112,7 +112,7 @@ final class BackendSyncService {
     func fetchMercadoPagoAuthURL() async -> URL? {
         guard let url = URL(string: "\(baseURLString)/api/mercadopago/auth-url") else { return nil }
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await URLSession.shared.data(for: authorizedRequest(url: url))
             let decoded = try JSONDecoder().decode(MPAuthURLResponse.self, from: data)
             return URL(string: decoded.url)
         } catch {
@@ -122,8 +122,7 @@ final class BackendSyncService {
 
     func disconnectMercadoPago() async {
         guard let url = URL(string: "\(baseURLString)/api/mercadopago/disconnect") else { return }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
+        let req = authorizedRequest(url: url, method: "POST")
         _ = try? await URLSession.shared.data(for: req)
     }
 
