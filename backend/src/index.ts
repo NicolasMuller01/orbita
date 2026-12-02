@@ -39,6 +39,31 @@ app.get("/", (_req, res) => {
 </html>`);
 });
 
+app.get("/privacy", (_req, res) => {
+  res.send(`<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Política de Privacidad — Órbita</title>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #10131d; color: #e1e1f1; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }
+      h1, h2 { color: #9acbff; }
+    </style>
+  </head>
+  <body>
+    <h1>Política de Privacidad — Órbita</h1>
+    <p>Última actualización: Diciembre 2026</p>
+    <h2>1. Datos que recopilamos</h2>
+    <p>Órbita recopila únicamente los datos necesarios para gestionar tus finanzas personales: correo electrónico de inicio de sesión (Google o Apple), movimientos financieros que cargues manualmente o sincronices voluntariamente desde Mercado Pago o WhatsApp, y tus posiciones de inversión.</p>
+    <h2>2. Uso de la información</h2>
+    <p>Tus datos se utilizan exclusivamente para mostrarte tu resumen financiero dentro de la app. No vendemos ni compartimos tu información con terceros.</p>
+    <h2>3. Eliminación de datos</h2>
+    <p>Podés eliminar tus movimientos, desconectar tus billeteras o solicitar la eliminación total de tu cuenta en cualquier momento escribiendo a soporte.</p>
+  </body>
+</html>`);
+});
+
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "orbita-backend", supabase: isSupabaseEnabled() });
 });
